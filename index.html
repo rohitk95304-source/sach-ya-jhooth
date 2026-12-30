@@ -1,1 +1,52 @@
-
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>सच या झूठ</title>
+<style>
+body{font-family:sans-serif;background:#12302b;color:#fff;text-align:center;margin:0;padding:12px}
+button,input{font-size:18px;padding:10px 14px;margin:4px;border-radius:10px;border:0}
+.card{display:inline-block;width:44px;height:64px;line-height:64px;background:#fff;color:#000;border-radius:8px;margin:3px;font-weight:bold}
+.sel{background:#ffd54f;transform:translateY(-8px)}
+.call{background:#e53935;color:#fff}
+</style></head><body>
+<div id="join">
+<h1>सच या झूठ</h1>
+<input id="name" placeholder="आपका नाम"><br>
+<input id="room" placeholder="रूम का नाम"><br>
+<button onclick="join()">जुड़ें</button>
+</div>
+<div id="game" style="display:none">
+<p id="msg"></p><p id="info"></p><div id="players"></div>
+<div id="hand"></div>
+<button id="play" onclick="play()">कार्ड रखें</button>
+<button class="call" id="callb" onclick="ws.send(JSON.stringify({type:'call'}))">झूठ!</button>
+<button id="startb" onclick="ws.send(JSON.stringify({type:'start'}))">Start</button>
+</div>
+<script>
+let ws, sel = [];
+function join(){
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  ws = new WebSocket(proto + location.host);
+  ws.onopen = () => ws.send(JSON.stringify({type:'join', name:name.value, room:room.value}));
+  ws.onmessage = e => draw(JSON.parse(e.data));
+  document.getElementById('join').style.display='none';
+  document.getElementById('game').style.display='block';
+}
+function play(){ ws.send(JSON.stringify({type:'play', cards:sel})); sel=[]; }
+function draw(s){
+  msg.textContent = s.winner ? '🏆 ' + s.winner + ' जीत गया!' : s.msg;
+  info.textContent = s.started ? 'ढेर: ' + s.pile + ' | अगला नंबर: ' + s.rank + ' | बारी: ' + s.players[s.turn].name : 'सबके जुड़ने का इंतज़ार...';
+  players.textContent = s.players.map(p => p.name + ' (' + p.n + ')').join('  ');
+  hand.innerHTML = '';
+  s.hand.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'card' + (sel.includes(i) ? ' sel' : '');
+    d.textContent = c;
+    d.onclick = () => { sel = sel.includes(i) ? sel.filter(x => x !== i) : [...sel, i].slice(-3); draw(s); };
+    hand.appendChild(d);
+  });
+  play.style.display = s.started && s.turn === s.me ? '' : 'none';
+  callb.style.display = s.started && s.last >= 0 && s.last !== s.me ? '' : 'none';
+  startb.style.display = s.started && !s.winner ? 'none' : '';
+}
+</script></body></html>
